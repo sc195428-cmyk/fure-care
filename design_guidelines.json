@@ -1,0 +1,137 @@
+{
+  "project_name": "Future Care AI Voice OS",
+  "theme_archetype": {
+    "theme": "dark",
+    "archetype": "Archetype 5 (Luxury) combined with Archetype 4 (Swiss/High-Contrast)",
+    "description": "An ultra-premium enterprise SaaS platform mimicking Apple + Tesla + Stripe + Linear + Notion. It operates as an AI-powered Real Estate Business Operating System. The design prioritizes extreme minimalism, glassmorphic depth, smooth micro-animations, and pure functional elegance over decorative elements."
+  },
+  "colors": {
+    "background_obsidian": "#0A0A0F",
+    "surface_elevated": "#12121A",
+    "surface_glass": "rgba(255, 255, 255, 0.03)",
+    "surface_glass_border": "rgba(255, 255, 255, 0.08)",
+    "primary_text": "#FFFFFF",
+    "secondary_text": "#8A8A93",
+    "accent_glow": "#5E6AD2",
+    "accent_subtle": "rgba(94, 106, 210, 0.15)",
+    "border_subtle": "#22222A",
+    "status_success": "#34C759",
+    "status_warning": "#FF9F0A"
+  },
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Inter",
+    "hierarchy": {
+      "h1": {
+        "size": "32px",
+        "weight": "600",
+        "tracking": "-0.04em",
+        "color": "#FFFFFF"
+      },
+      "h2": {
+        "size": "24px",
+        "weight": "500",
+        "tracking": "-0.02em",
+        "color": "#FFFFFF"
+      },
+      "h3": {
+        "size": "18px",
+        "weight": "500",
+        "color": "#FFFFFF"
+      },
+      "body": {
+        "size": "16px",
+        "weight": "400",
+        "color": "#8A8A93"
+      },
+      "caption": {
+        "size": "12px",
+        "weight": "600",
+        "tracking": "0.1em",
+        "textTransform": "uppercase",
+        "color": "#8A8A93"
+      }
+    }
+  },
+  "layout_and_spacing": {
+    "screen_padding": "24px",
+    "card_padding": "20px",
+    "gap_large": "32px",
+    "gap_medium": "16px",
+    "gap_small": "8px",
+    "border_radius": {
+      "card": "24px",
+      "button": "12px",
+      "pill": "9999px"
+    }
+  },
+  "components": {
+    "glass_card": {
+      "styling": "Use Expo BlurView (tint='dark', intensity=30) if possible, or fallback to solid #12121A. Border must be 1px solid rgba(255,255,255,0.08). Radius 24px. Internal padding 20px.",
+      "usage": "Used for KPI tiles, AI Employee Hub cards, and CRM Kanban cards."
+    },
+    "kpi_tile": {
+      "styling": "Minimalist layout. Caption on top (uppercase, tracked out). Large numeric value on bottom using Outfit font. No unnecessary icons unless they indicate trend (success/warning).",
+      "usage": "Dashboard home metrics (Total calls, conversion rate, pipeline value)."
+    },
+    "waveform_visualizer": {
+      "styling": "Use Reanimated or standard Animated API. Render an array of vertical bars in #5E6AD2. Add a soft drop shadow (rgba(94, 106, 210, 0.4), blur: 10).",
+      "usage": "Live AI Call Feed and Voice playback controls."
+    },
+    "kanban_board": {
+      "styling": "Horizontal ScrollView. Columns 300px wide. Cards use surface_elevated (#12121A) with border_subtle (#22222A) and 12px padding.",
+      "usage": "Lead Pipeline (New, Qualified, Contacted, Site Visit, Closed)."
+    },
+    "glowing_button": {
+      "styling": "Background #FFFFFF, Text #0A0A0F for primary actions. For AI actions, use background accent_subtle with border accent_glow and text accent_glow.",
+      "usage": "Login, Onboarding, Primary Actions."
+    }
+  },
+  "media": {
+    "ai_executives": [
+      {
+        "url": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBvcnRyYWl0JTIwZGFya3xlbnwwfHx8fDE3ODI5ODgxMjZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Lead Qualifier AI Profile Photo",
+        "category": "ai_avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1750741268857-7e44510f867d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBvcnRyYWl0JTIwZGFya3xlbnwwfHx8fDE3ODI5ODgxMjZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Sales Closer AI Profile Photo",
+        "category": "ai_avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1769636929261-e913ed023c83?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBvcnRyYWl0JTIwZGFya3xlbnwwfHx8fDE3ODI5ODgxMjZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Appointment Setter AI Profile Photo",
+        "category": "ai_avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1542190891-2093d38760f2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwwyfHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBvcnRyYWl0JTIwZGFya3xlbnwwfHx8fDE3ODI5ODgxMjZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Customer Support AI Profile Photo",
+        "category": "ai_avatar"
+      }
+    ],
+    "luxury_properties": [
+      {
+        "url": "https://images.pexels.com/photos/7076373/pexels-photo-7076373.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "High-end luxury mansion exterior",
+        "category": "property_listing"
+      },
+      {
+        "url": "https://images.pexels.com/photos/8082322/pexels-photo-8082322.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Modern estate surrounded by greenery",
+        "category": "property_listing"
+      }
+    ],
+    "visual_effects": [
+      {
+        "url": "https://images.unsplash.com/photo-1765046255478-55efc763637c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzR8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMHNvdW5kJTIwd2F2ZSUyMGRpZ2l0YWx8ZW58MHx8fHwxNzgxOTc3Mzg4fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract waveform/digital background for splash or call feed",
+        "category": "background"
+      }
+    ]
+  },
+  "testing_requirements": {
+    "attribute": "testID",
+    "description": "As this is React Native, all interactive elements (buttons, inputs, key stat cards) MUST include a 'testID' attribute following a kebab-case, role-based naming convention (e.g., testID='login-submit-button', testID='kpi-total-calls')."
+  }
+}
