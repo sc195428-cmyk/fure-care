@@ -1,30 +1,36 @@
-import { Text, View, StyleSheet, Image } from "react-native";
-
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { useEffect } from "react";
+import { View, StyleSheet, ActivityIndicator } from "react-native";
+import { useRouter } from "expo-router";
+import { useAuth } from "@/src/context/AuthContext";
+import BackgroundGradient from "@/src/components/BackgroundGradient";
+import Txt from "@/src/components/Txt";
+import { theme } from "@/src/theme";
 
 export default function Index() {
-  console.log(EXPO_PUBLIC_BACKEND_URL, "EXPO_PUBLIC_BACKEND_URL");
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+    if (user) router.replace("/(tabs)");
+    else router.replace("/onboarding");
+  }, [user, loading]);
 
   return (
-    <View style={styles.container}>
-      <Image
-        source={require("../assets/images/app-image.png")}
-        style={styles.image}
-      />
+    <View style={styles.wrap} testID="app-splash">
+      <BackgroundGradient />
+      <View style={styles.center}>
+        <Txt variant="caption" style={styles.brand}>FUTURE CARE</Txt>
+        <Txt variant="h1" style={styles.title}>AI Voice OS</Txt>
+        <ActivityIndicator color={theme.colors.accent} style={{ marginTop: 24 }} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0c0c0c",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "contain",
-  },
+  wrap: { flex: 1, backgroundColor: theme.colors.bg },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  brand: { color: theme.colors.accent, marginBottom: 12 },
+  title: { fontSize: 40 },
 });
