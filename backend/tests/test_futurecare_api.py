@@ -99,7 +99,7 @@ def test_list_leads(api, auth_headers):
     leads = r.json()
     assert len(leads) >= 7
     # verify score exists (from _score_lead) — seed leads may lack it; new leads should have it
-    assert all("stage" in l for l in leads)
+    assert all("stage" in lead for lead in leads)
 
 
 def test_create_lead_with_new_fields(api, auth_headers):
@@ -157,7 +157,7 @@ def test_bulk_import_and_duplicate_detection(api, auth_headers):
 
 def test_bulk_action_add_tag_and_set_stage(api, auth_headers):
     leads = api.get(f"{BASE_URL}/api/leads", headers=auth_headers).json()
-    ids = [l["id"] for l in leads[:2]]
+    ids = [lead["id"] for lead in leads[:2]]
     r = api.post(f"{BASE_URL}/api/leads/bulk-action", json={"lead_ids": ids, "action": "add_tag", "value": "vip"}, headers=auth_headers)
     assert r.status_code == 200
     assert r.json().get("updated", 0) >= 1

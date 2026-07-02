@@ -10,11 +10,13 @@ import { theme } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 
 const MODULES: { icon: any; title: string; sub: string; href: string; tint: string; testID: string }[] = [
+  { icon: "stats-chart-outline", title: "Analytics", sub: "Funnel · Answer rate · Top agent", href: "/analytics", tint: "#22D3EE", testID: "more-analytics" },
+  { icon: "paper-plane-outline", title: "Automation", sub: "WhatsApp · Email · Templates", href: "/automation", tint: "#34D399", testID: "more-automation" },
   { icon: "sparkles-outline", title: "Personality Studio", sub: "Maya · Senior Property Consultant", href: "/personality", tint: "#6A7BFF", testID: "more-personality" },
-  { icon: "mic-outline", title: "Voice Studio", sub: "Clone, train & tune AI voices", href: "/voice", tint: "#22D3EE", testID: "more-voice" },
-  { icon: "people-outline", title: "AI Team", sub: "Manage 4 AI executives", href: "/(tabs)/employees", tint: "#34D399", testID: "more-team" },
-  { icon: "git-branch-outline", title: "Call Flow", sub: "11-step AI conversation blueprint", href: "/call-flow", tint: "#FBBF24", testID: "more-callflow" },
-  { icon: "settings-outline", title: "Settings", sub: "Workspace, integrations & billing", href: "/(tabs)/settings", tint: "#8B5CF6", testID: "more-settings" },
+  { icon: "mic-outline", title: "Voice Studio", sub: "Clone, train & tune AI voices", href: "/voice", tint: "#8B5CF6", testID: "more-voice" },
+  { icon: "people-outline", title: "AI Team", sub: "Manage 4 AI executives", href: "/(tabs)/employees", tint: "#FBBF24", testID: "more-team" },
+  { icon: "git-branch-outline", title: "Call Flow", sub: "11-step AI conversation blueprint", href: "/call-flow", tint: "#F97316", testID: "more-callflow" },
+  { icon: "settings-outline", title: "Settings", sub: "Workspace, integrations & billing", href: "/(tabs)/settings", tint: "#F43F5E", testID: "more-settings" },
 ];
 
 export default function More() {

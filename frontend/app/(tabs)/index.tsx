@@ -58,8 +58,8 @@ export default function Dashboard() {
               <Txt variant="h2" style={{ marginTop: 4 }}>Hi, {firstName}</Txt>
             </View>
             <View style={styles.headerActions}>
-              <TouchableOpacity style={styles.iconBtn} testID="dashboard-search-button">
-                <Ionicons name="search" size={18} color={theme.colors.text} />
+              <TouchableOpacity style={styles.iconBtn} testID="dashboard-analytics-button" onPress={() => router.push("/analytics")}>
+                <Ionicons name="stats-chart-outline" size={18} color={theme.colors.text} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.iconBtn} testID="dashboard-notifications-button">
                 <Ionicons name="notifications-outline" size={18} color={theme.colors.text} />

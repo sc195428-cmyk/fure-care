@@ -310,6 +310,11 @@ async def leads_bulk_action(body: LeadsBulkAction, user=Depends(current_user)):
         r = await db.leads.update_many(q, {"$set": {"assigned_ai": body.value, "updated_at": now_iso()}})
         return {"updated": r.modified_count}
     if body.action == "add_tag" and body.value:
+        # normalise null tags to [] first
+        await db.leads.update_many(
+            {**q, "$or": [{"tags": {"$exists": False}}, {"tags": None}]},
+            {"$set": {"tags": []}},
+        )
         r = await db.leads.update_many(q, {"$addToSet": {"tags": body.value}, "$set": {"updated_at": now_iso()}})
         return {"updated": r.modified_count}
     raise HTTPException(status_code=400, detail="Invalid bulk action")
@@ -319,9 +324,21 @@ async def leads_bulk_action(body: LeadsBulkAction, user=Depends(current_user)):
 async def update_lead(lead_id: str, body: LeadUpdate, user=Depends(current_user)):
     patch = {k: v for k, v in body.model_dump().items() if v is not None}
     patch["updated_at"] = now_iso()
+    prev = await db.leads.find_one({"id": lead_id, "owner_id": user["id"]}, {"_id": 0})
     r = await db.leads.update_one({"id": lead_id, "owner_id": user["id"]}, {"$set": patch})
     if r.matched_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
+    # timeline event
+    if prev and "stage" in patch and patch["stage"] != prev.get("stage"):
+        await db.lead_events.insert_one({
+            "id": str(uuid.uuid4()),
+            "owner_id": user["id"],
+            "lead_id": lead_id,
+            "type": "stage_change",
+            "from": prev.get("stage"),
+            "to": patch["stage"],
+            "created_at": now_iso(),
+        })
     lead = await db.leads.find_one({"id": lead_id}, {"_id": 0})
     return lead
 
@@ -550,6 +567,451 @@ async def dashboard_analytics(user=Depends(current_user)):
             "site_visit": site_visits,
             "closed": closed,
         },
+    }
+
+
+# ---------- routes: Workspace Settings ----------
+DEFAULT_SETTINGS = {
+    "company": {
+        "name": "Future Care Realty",
+        "tagline": "The AI Workforce for Real Estate",
+        "logo_url": "",
+        "website": "https://futurecare.ai",
+        "email": "hello@futurecare.ai",
+        "phone": "+1 (415) 555-0100",
+        "address": "Beverly Hills · Manhattan · Dubai",
+        "timezone": "America/Los_Angeles",
+    },
+    "business_hours": {
+        "monday": {"open": "09:00", "close": "20:00", "enabled": True},
+        "tuesday": {"open": "09:00", "close": "20:00", "enabled": True},
+        "wednesday": {"open": "09:00", "close": "20:00", "enabled": True},
+        "thursday": {"open": "09:00", "close": "20:00", "enabled": True},
+        "friday": {"open": "09:00", "close": "20:00", "enabled": True},
+        "saturday": {"open": "10:00", "close": "18:00", "enabled": True},
+        "sunday": {"open": "10:00", "close": "18:00", "enabled": False},
+    },
+    "calling_rules": {
+        "max_retries": 3,
+        "retry_interval_min": 45,
+        "call_window_start": "09:00",
+        "call_window_end": "20:00",
+        "block_weekends": False,
+        "detect_busy": True,
+        "detect_wrong_number": True,
+        "auto_transfer_on_qualified": True,
+        "max_concurrent_calls": 8,
+    },
+    "languages": {
+        "primary": "English",
+        "enabled": ["English", "Arabic", "Hindi", "Mandarin", "French", "Spanish", "German"],
+    },
+    "voice_defaults": {
+        "profile_id": "maya-signature",
+        "engine": "elevenlabs",
+        "speed": 0.98,
+        "pitch": 0.5,
+        "warmth": 0.82,
+        "confidence": 0.78,
+        "emotion": "warm",
+    },
+    "security": {
+        "two_factor": True,
+        "sso": True,
+        "session_timeout_min": 30,
+        "ip_allowlist_enabled": False,
+        "audit_log_retention_days": 365,
+    },
+    "api_keys": [
+        {"id": "prod", "name": "Production", "prefix": "fcai_live_••••••••7f2a", "created": "2025-11-04", "last_used": "2h ago"},
+        {"id": "staging", "name": "Staging", "prefix": "fcai_test_••••••••9b1c", "created": "2025-11-04", "last_used": "5d ago"},
+    ],
+    "integrations": [
+        {"key": "elevenlabs", "name": "ElevenLabs", "category": "Voice", "connected": False, "icon": "mic-outline"},
+        {"key": "twilio", "name": "Twilio", "category": "Voice / SMS", "connected": True, "icon": "call-outline"},
+        {"key": "whatsapp", "name": "WhatsApp Business", "category": "Messaging", "connected": True, "icon": "logo-whatsapp"},
+        {"key": "sendgrid", "name": "SendGrid", "category": "Email", "connected": True, "icon": "mail-outline"},
+        {"key": "hubspot", "name": "HubSpot", "category": "CRM", "connected": False, "icon": "briefcase-outline"},
+        {"key": "salesforce", "name": "Salesforce", "category": "CRM", "connected": False, "icon": "cloud-outline"},
+        {"key": "slack", "name": "Slack", "category": "Notifications", "connected": True, "icon": "chatbubbles-outline"},
+        {"key": "gcal", "name": "Google Calendar", "category": "Calendar", "connected": True, "icon": "calendar-outline"},
+    ],
+    "backup": {
+        "auto_backup_enabled": True,
+        "frequency": "daily",
+        "retention_days": 90,
+        "last_backup": "Today · 03:00 UTC",
+        "location": "AES-256 encrypted vault",
+    },
+    "rbac": {
+        "roles": [
+            {"id": "owner", "name": "Owner", "seats": 1, "permissions": ["all"]},
+            {"id": "admin", "name": "Admin", "seats": 3, "permissions": ["manage_ai", "manage_leads", "billing", "settings"]},
+            {"id": "manager", "name": "Sales Manager", "seats": 5, "permissions": ["view_all", "manage_leads", "analytics"]},
+            {"id": "agent", "name": "Sales Agent", "seats": 12, "permissions": ["manage_own_leads", "make_calls"]},
+            {"id": "viewer", "name": "Viewer", "seats": 4, "permissions": ["view_only"]},
+        ],
+    },
+}
+
+
+@api.get("/settings")
+async def get_settings(user=Depends(current_user)):
+    doc = await db.settings.find_one({"owner_id": user["id"]}, {"_id": 0})
+    if not doc:
+        doc = {"owner_id": user["id"], **DEFAULT_SETTINGS, "updated_at": now_iso()}
+        await db.settings.insert_one(doc)
+        doc.pop("_id", None)
+    return doc
+
+
+@api.put("/settings")
+async def update_settings(body: dict, user=Depends(current_user)):
+    body.pop("owner_id", None)
+    body["updated_at"] = now_iso()
+    await db.settings.update_one({"owner_id": user["id"]}, {"$set": body}, upsert=True)
+    doc = await db.settings.find_one({"owner_id": user["id"]}, {"_id": 0})
+    return doc
+
+
+# ---------- routes: Automation (WhatsApp + Email) ----------
+class AutomationSendIn(BaseModel):
+    template_id: str
+    lead_id: str
+    channel: Literal["whatsapp", "email"]
+
+
+DEFAULT_TEMPLATES = [
+    # WhatsApp
+    {"id": "wa-brochure", "channel": "whatsapp", "name": "Property Brochure", "icon": "document-text-outline",
+     "trigger": "on_qualified", "subject": None,
+     "body": "Hi {{name}}, thank you for your interest in {{property}}. Here is the complete brochure with amenities, floor plans and payment schedule.\n\n📎 brochure_{{property_slug}}.pdf"},
+    {"id": "wa-payment-plan", "channel": "whatsapp", "name": "Payment Plan", "icon": "cash-outline",
+     "trigger": "on_qualified", "subject": None,
+     "body": "Hi {{name}}, as requested, here is the tailored payment plan for {{property}}:\n\n• {{payment_plan}}\n\nOur closer will call you shortly to walk you through the options."},
+    {"id": "wa-floor-plan", "channel": "whatsapp", "name": "Floor Plan", "icon": "grid-outline",
+     "trigger": "on_contacted", "subject": None,
+     "body": "Hi {{name}}, sharing the detailed floor plan of {{property}}. Please review at your convenience.\n\n📎 floorplan_{{property_slug}}.pdf"},
+    {"id": "wa-meeting-reminder", "channel": "whatsapp", "name": "Meeting Reminder", "icon": "alarm-outline",
+     "trigger": "24h_before_meeting", "subject": None,
+     "body": "Hi {{name}}, a gentle reminder — your private viewing of {{property}} is scheduled for {{meeting_time}}. Our concierge will greet you on arrival."},
+    {"id": "wa-followup", "channel": "whatsapp", "name": "Follow-up", "icon": "notifications-outline",
+     "trigger": "3d_after_contact", "subject": None,
+     "body": "Hi {{name}}, just checking in — did you have a chance to review the details for {{property}}? Happy to answer any questions."},
+
+    # Email
+    {"id": "em-proposal", "channel": "email", "name": "Proposal", "icon": "briefcase-outline",
+     "trigger": "on_qualified", "subject": "Your proposal for {{property}}",
+     "body": "Dear {{name}},\n\nThank you for your interest in {{property}}. Please find enclosed a curated proposal outlining ownership terms, ROI projections and payment options.\n\nOur senior consultant {{ai_name}} will be in touch to discuss next steps.\n\nWarm regards,\nFuture Care"},
+    {"id": "em-quotation", "channel": "email", "name": "Quotation", "icon": "receipt-outline",
+     "trigger": "on_qualified", "subject": "Formal quotation — {{property}}",
+     "body": "Dear {{name}},\n\nAs requested, please find below the formal quotation:\n\n• Property: {{property}}\n• Asking price: {{price}}\n• Payment plan: {{payment_plan}}\n• Expected ROI: {{roi}}%\n\nThis quotation is valid for 14 days.\n\nSincerely,\nFuture Care"},
+    {"id": "em-brochure", "channel": "email", "name": "Brochure", "icon": "book-outline",
+     "trigger": "on_new_lead", "subject": "Your brochure — {{property}}",
+     "body": "Dear {{name}},\n\nAttached is the digital brochure for {{property}}, featuring photography, floor plans and complete amenity list.\n\nWith warm regards,\nFuture Care\n\n📎 brochure_{{property_slug}}.pdf"},
+    {"id": "em-meeting-confirm", "channel": "email", "name": "Meeting Confirmation", "icon": "checkmark-circle-outline",
+     "trigger": "on_meeting_booked", "subject": "Your private viewing is confirmed",
+     "body": "Dear {{name}},\n\nWe are delighted to confirm your private viewing:\n\n• Property: {{property}}\n• Date & time: {{meeting_time}}\n• Location: {{location}}\n\nA concierge and your consultant {{ai_name}} will greet you on arrival.\n\nBest regards,\nFuture Care"},
+    {"id": "em-thankyou", "channel": "email", "name": "Thank You", "icon": "heart-outline",
+     "trigger": "on_closed", "subject": "Welcome home",
+     "body": "Dear {{name}},\n\nCongratulations, and welcome to the {{property}} family. It has been our privilege to guide you through this journey.\n\nOur success team will now take over to make your move seamless.\n\nWith gratitude,\nFuture Care"},
+]
+
+
+@api.get("/automation/templates")
+async def list_templates(channel: Optional[str] = None, user=Depends(current_user)):
+    # ensure seeded
+    count = await db.automation_templates.count_documents({})
+    if count == 0:
+        await db.automation_templates.insert_many([{**t, "created_at": now_iso()} for t in DEFAULT_TEMPLATES])
+    q = {"channel": channel} if channel else {}
+    return await db.automation_templates.find(q, {"_id": 0}).to_list(200)
+
+
+@api.post("/automation/send")
+async def send_automation(body: AutomationSendIn, user=Depends(current_user)):
+    """MOCKED send — logs the automation event (no real WhatsApp/email is dispatched)."""
+    tpl = await db.automation_templates.find_one({"id": body.template_id}, {"_id": 0})
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Template not found")
+    lead = await db.leads.find_one({"id": body.lead_id, "owner_id": user["id"]}, {"_id": 0})
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    emp = await db.ai_employees.find_one({"id": lead.get("assigned_ai")}, {"_id": 0}) if lead.get("assigned_ai") else None
+    replacements = {
+        "{{name}}": lead.get("name", ""),
+        "{{property}}": lead.get("property_interest") or "your property",
+        "{{property_slug}}": (lead.get("property_interest") or "property").lower().replace(" ", "-"),
+        "{{ai_name}}": (emp or {}).get("name", "your consultant"),
+        "{{meeting_time}}": "Thursday · 4:00 PM",
+        "{{location}}": lead.get("area") or "our showroom",
+        "{{payment_plan}}": "20% down · 40% construction · 40% handover",
+        "{{price}}": f"${(lead.get('budget') or 0):,.0f}",
+        "{{roi}}": "7.5",
+    }
+    def sub(s: Optional[str]) -> Optional[str]:
+        if not s:
+            return s
+        for k, v in replacements.items():
+            s = s.replace(k, v)
+        return s
+
+    log = {
+        "id": str(uuid.uuid4()),
+        "owner_id": user["id"],
+        "lead_id": body.lead_id,
+        "lead_name": lead["name"],
+        "channel": body.channel,
+        "template_id": body.template_id,
+        "template_name": tpl["name"],
+        "subject": sub(tpl.get("subject")),
+        "body": sub(tpl.get("body")),
+        "status": "delivered",
+        "sent_at": now_iso(),
+    }
+    await db.automation_logs.insert_one(log)
+    log.pop("_id", None)
+    return log
+
+
+@api.get("/automation/logs")
+async def automation_logs(channel: Optional[str] = None, user=Depends(current_user)):
+    q = {"owner_id": user["id"]}
+    if channel:
+        q["channel"] = channel
+    return await db.automation_logs.find(q, {"_id": 0}).sort("sent_at", -1).to_list(100)
+
+
+# ---------- routes: CRM Memory & Timeline ----------
+class MeetingCreate(BaseModel):
+    lead_id: str
+    starts_at: str  # ISO
+    title: str
+    location: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class FollowupCreate(BaseModel):
+    lead_id: str
+    due_at: str  # ISO
+    channel: Literal["call", "email", "sms", "meeting"] = "call"
+    note: Optional[str] = None
+
+
+@api.get("/leads/{lead_id}/memory")
+async def lead_memory(lead_id: str, user=Depends(current_user)):
+    lead = await db.leads.find_one({"id": lead_id, "owner_id": user["id"]}, {"_id": 0})
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    calls = await db.calls.find({"lead_id": lead_id, "owner_id": user["id"]}, {"_id": 0}).sort("started_at", -1).to_list(50)
+    events = await db.lead_events.find({"lead_id": lead_id, "owner_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    messages = await db.ai_messages.find({"owner_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    meetings = await db.meetings.find({"lead_id": lead_id, "owner_id": user["id"]}, {"_id": 0}).sort("starts_at", -1).to_list(50)
+    followups = await db.followups.find({"lead_id": lead_id, "owner_id": user["id"]}, {"_id": 0}).sort("due_at", 1).to_list(50)
+
+    # Build unified timeline (created + stage changes + calls + meetings + followups)
+    timeline = [
+        {"type": "created", "at": lead.get("created_at"), "label": "Lead captured",
+         "detail": f"Source · {(lead.get('source') or 'manual').upper()}"}
+    ]
+    for e in events:
+        timeline.append({
+            "type": "stage_change",
+            "at": e.get("created_at"),
+            "label": f"Stage → {e.get('to','')}",
+            "detail": f"From {e.get('from','')}",
+        })
+    for c in calls:
+        timeline.append({
+            "type": "call",
+            "at": c.get("started_at"),
+            "label": f"Call · {c.get('sentiment','positive').replace('_',' ')}",
+            "detail": f"{c.get('duration_sec',0)}s · {c.get('transcript',[{}])[0].get('text','')[:80]}",
+        })
+    for m in meetings:
+        timeline.append({
+            "type": "meeting",
+            "at": m.get("starts_at"),
+            "label": f"Meeting · {m.get('title','')}",
+            "detail": m.get("location") or "",
+        })
+    for f in followups:
+        timeline.append({
+            "type": "followup",
+            "at": f.get("due_at"),
+            "label": f"Follow-up · {f.get('channel','call').upper()}",
+            "detail": f.get("note") or "",
+        })
+    timeline.sort(key=lambda x: x.get("at") or "", reverse=True)
+
+    # Call summaries
+    call_summaries = [
+        {
+            "id": c.get("id"),
+            "sentiment": c.get("sentiment"),
+            "duration_sec": c.get("duration_sec"),
+            "started_at": c.get("started_at"),
+            "summary": (c.get("transcript") or [{}])[-1].get("text", "")[:180],
+        }
+        for c in calls
+    ]
+
+    # Preferences derived from lead + interactions
+    preferences = {
+        "budget": lead.get("budget"),
+        "budget_bucket": _budget_bucket(lead.get("budget")),
+        "property_type": lead.get("property_type") or "villa",
+        "area": lead.get("area"),
+        "property_interest": lead.get("property_interest"),
+        "language": lead.get("language") or "English",
+        "country": lead.get("country"),
+        "tags": lead.get("tags") or [],
+    }
+
+    return {
+        "lead": lead,
+        "timeline": timeline[:40],
+        "call_summaries": call_summaries,
+        "meetings": meetings,
+        "followups": followups,
+        "conversation_history": messages[:20],
+        "preferences": preferences,
+    }
+
+
+def _budget_bucket(b):
+    if not b:
+        return "unknown"
+    if b >= 20_000_000:
+        return "ultra-luxury"
+    if b >= 10_000_000:
+        return "luxury"
+    if b >= 5_000_000:
+        return "premium"
+    return "mid-market"
+
+
+@api.post("/leads/{lead_id}/meetings")
+async def add_meeting(lead_id: str, body: MeetingCreate, user=Depends(current_user)):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "owner_id": user["id"],
+        "lead_id": lead_id,
+        "starts_at": body.starts_at,
+        "title": body.title,
+        "location": body.location,
+        "notes": body.notes,
+        "created_at": now_iso(),
+    }
+    await db.meetings.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.post("/leads/{lead_id}/followups")
+async def add_followup(lead_id: str, body: FollowupCreate, user=Depends(current_user)):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "owner_id": user["id"],
+        "lead_id": lead_id,
+        "due_at": body.due_at,
+        "channel": body.channel,
+        "note": body.note,
+        "status": "scheduled",
+        "created_at": now_iso(),
+    }
+    await db.followups.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+# ---------- routes: Analytics ----------
+@api.get("/analytics/funnel")
+async def analytics_funnel(user=Depends(current_user)):
+    import random
+    rnd = random.Random(user["id"] + "funnel")
+
+    total_leads = await db.leads.count_documents({"owner_id": user["id"]})
+    stage_counts = {}
+    stages_order = ["new", "qualified", "contacted", "site_visit", "closed"]
+    for s in stages_order:
+        stage_counts[s] = await db.leads.count_documents({"owner_id": user["id"], "stage": s})
+
+    # cumulative funnel: at each stage, count leads that reached >= that stage
+    stage_rank = {s: i for i, s in enumerate(stages_order)}
+    cumulative = {s: 0 for s in stages_order}
+    async for lead in db.leads.find({"owner_id": user["id"]}, {"_id": 0, "stage": 1}):
+        r = stage_rank.get(lead.get("stage", "new"), 0)
+        for s, i in stage_rank.items():
+            if i <= r:
+                cumulative[s] += 1
+
+    total_calls = await db.calls.count_documents({"owner_id": user["id"]})
+    # answered vs attempted (simulated: 78-92%)
+    answered_calls = int(total_calls * 4) + rnd.randint(70, 140)  # scale up for a rich number
+    attempted_calls = int(answered_calls / rnd.uniform(0.78, 0.92))
+    answer_rate = round((answered_calls / max(attempted_calls, 1)) * 100, 1)
+
+    conversion = round((cumulative["closed"] / max(total_leads, 1)) * 100, 1)
+
+    # revenue pipeline by stage
+    pipeline_by_stage = {s: 0 for s in stages_order}
+    async for lead in db.leads.find({"owner_id": user["id"]}, {"_id": 0, "stage": 1, "budget": 1}):
+        pipeline_by_stage[lead.get("stage", "new")] += (lead.get("budget") or 0)
+
+    pipeline_total = sum(pipeline_by_stage[s] for s in stages_order if s != "closed")
+
+    # Top AI agent
+    employees = await db.ai_employees.find({}, {"_id": 0}).to_list(20)
+    ranked = []
+    for e in employees:
+        # count leads assigned + weighted conversion
+        assigned = await db.leads.count_documents({"owner_id": user["id"], "assigned_ai": e["id"]})
+        closed_by = await db.leads.count_documents({"owner_id": user["id"], "assigned_ai": e["id"], "stage": "closed"})
+        booked = await db.leads.count_documents({"owner_id": user["id"], "assigned_ai": e["id"], "stage": "site_visit"})
+        score = closed_by * 100 + booked * 40 + assigned * 5 + int(e.get("conversion_rate", 0))
+        ranked.append({
+            "id": e["id"],
+            "name": e["name"],
+            "role": e["role"],
+            "avatar": e["avatar"],
+            "accent_color": e.get("accent_color", "#6A7BFF"),
+            "assigned": assigned,
+            "closed": closed_by,
+            "meetings": booked,
+            "conversion_rate": e.get("conversion_rate", 0),
+            "score": score,
+        })
+    ranked.sort(key=lambda x: x["score"], reverse=True)
+
+    # source distribution
+    source_counts = {}
+    async for lead in db.leads.find({"owner_id": user["id"]}, {"_id": 0, "source": 1}):
+        s = lead.get("source") or "manual"
+        source_counts[s] = source_counts.get(s, 0) + 1
+
+    return {
+        "totals": {
+            "leads": total_leads,
+            "calls_attempted": attempted_calls,
+            "calls_answered": answered_calls,
+            "closed": cumulative["closed"],
+        },
+        "funnel": [
+            {"stage": s, "count": cumulative[s], "label": s.replace("_", " ").title()}
+            for s in stages_order
+        ],
+        "stage_now": stage_counts,
+        "conversion_rate": conversion,
+        "answer_rate": answer_rate,
+        "revenue_pipeline": {
+            "total": pipeline_total,
+            "by_stage": pipeline_by_stage,
+        },
+        "top_agents": ranked,
+        "source_distribution": source_counts,
     }
 
 
@@ -800,6 +1262,7 @@ async def seed(user=Depends(current_user)):
             "budget": budget,
             "stage": stage,
             "assigned_ai": ai,
+            "tags": [],
             "notes": "",
             "created_at": now_iso(),
             "updated_at": now_iso(),

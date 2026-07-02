@@ -70,4 +70,16 @@ export const api = {
   createVoiceProfile: (body: any) =>
     request("/voice/profiles", { method: "POST", body: JSON.stringify(body) }),
   callQueue: () => request("/calls/queue"),
+  leadMemory: (id: string) => request(`/leads/${id}/memory`),
+  addMeeting: (lead_id: string, body: any) =>
+    request(`/leads/${lead_id}/meetings`, { method: "POST", body: JSON.stringify({ ...body, lead_id }) }),
+  addFollowup: (lead_id: string, body: any) =>
+    request(`/leads/${lead_id}/followups`, { method: "POST", body: JSON.stringify({ ...body, lead_id }) }),
+  funnel: () => request("/analytics/funnel"),
+  templates: (channel?: string) => request(`/automation/templates${channel ? `?channel=${channel}` : ""}`),
+  sendAutomation: (template_id: string, lead_id: string, channel: string) =>
+    request("/automation/send", { method: "POST", body: JSON.stringify({ template_id, lead_id, channel }) }),
+  automationLogs: (channel?: string) => request(`/automation/logs${channel ? `?channel=${channel}` : ""}`),
+  settings: () => request("/settings"),
+  updateSettings: (body: any) => request("/settings", { method: "PUT", body: JSON.stringify(body) }),
 };
