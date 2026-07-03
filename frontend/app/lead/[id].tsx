@@ -9,6 +9,7 @@ import Waveform from "@/src/components/Waveform";
 import Txt from "@/src/components/Txt";
 import { theme, stageMeta, money } from "@/src/theme";
 import { api } from "@/src/api";
+import { useCurrency } from "@/src/context/CurrencyContext";
 
 const STAGES = ["new", "qualified", "contacted", "site_visit", "closed"] as const;
 const TIMELINE_ICON: Record<string, any> = {
@@ -23,6 +24,7 @@ export default function LeadDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { currency } = useCurrency();
   const [memory, setMemory] = useState<any | null>(null);
   const [employees, setEmployees] = useState<any[]>([]);
   const [tab, setTab] = useState<"overview" | "timeline" | "memory">("overview");
@@ -102,7 +104,7 @@ export default function LeadDetail() {
             <View style={styles.heroStats}>
               <View style={styles.heroStat}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>BUDGET</Txt>
-                <Txt variant="h3" style={{ marginTop: 4 }}>{money(lead.budget || 0)}</Txt>
+                <Txt variant="h3" style={{ marginTop: 4 }}>{money(lead.budget || 0, currency)}</Txt>
               </View>
               <View style={styles.divV} />
               <View style={styles.heroStat}>
@@ -203,7 +205,7 @@ export default function LeadDetail() {
               <Txt variant="caption" style={styles.sectionLbl}>PREFERENCES</Txt>
               <GlassCard>
                 <View style={styles.prefGrid}>
-                  <PrefCell label="BUDGET" value={money(memory.preferences.budget || 0)} tint={theme.colors.accent} />
+                  <PrefCell label="BUDGET" value={money(memory.preferences.budget || 0, currency)} tint={theme.colors.accent} />
                   <PrefCell label="TIER" value={(memory.preferences.budget_bucket || "").toUpperCase()} tint={theme.colors.accentAlt} />
                   <PrefCell label="TYPE" value={memory.preferences.property_type || "—"} />
                   <PrefCell label="AREA" value={memory.preferences.area || "—"} />

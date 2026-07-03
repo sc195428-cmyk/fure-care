@@ -36,15 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const r = await api.login({ email, password });
     await setToken(r.token);
     setUser(r.user);
-    // seed for existing accounts silently (idempotent-ish for global data)
-    try { await api.seed(); } catch {}
   };
 
   const signUp = async (name: string, email: string, password: string) => {
     const r = await api.register({ name, email, password });
     await setToken(r.token);
     setUser(r.user);
-    try { await api.seed(); } catch {}
   };
 
   const signOut = async () => {

@@ -11,6 +11,7 @@ import Txt from "@/src/components/Txt";
 import { theme, money } from "@/src/theme";
 import { api } from "@/src/api";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCurrency, CURRENCY_LIST } from "@/src/context/CurrencyContext";
 
 type Analytics = any;
 
@@ -18,8 +19,14 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const { currency, setCurrency } = useCurrency();
   const [data, setData] = useState<Analytics | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const cycleCurrency = () => {
+    const idx = CURRENCY_LIST.indexOf(currency);
+    setCurrency(CURRENCY_LIST[(idx + 1) % CURRENCY_LIST.length]);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +65,9 @@ export default function Dashboard() {
               <Txt variant="h2" style={{ marginTop: 4 }}>Hi, {firstName}</Txt>
             </View>
             <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.currencyChip} testID="dashboard-currency-chip" onPress={cycleCurrency}>
+                <Txt variant="caption" style={{ color: theme.colors.text, letterSpacing: 1 }}>{currency}</Txt>
+              </TouchableOpacity>
               <TouchableOpacity style={styles.iconBtn} testID="dashboard-analytics-button" onPress={() => router.push("/analytics")}>
                 <Ionicons name="stats-chart-outline" size={18} color={theme.colors.text} />
               </TouchableOpacity>
@@ -81,7 +91,7 @@ export default function Dashboard() {
             </View>
             <Txt variant="caption" style={{ color: theme.colors.textMuted, marginTop: 6 }}>TODAY&apos;S REVENUE</Txt>
             <Txt variant="h1" style={styles.heroValue} testID="kpi-revenue">
-              {data ? money(data.today.revenue) : "—"}
+              {data ? money(data.today.revenue, currency) : "—"}
             </Txt>
             <Txt variant="label" style={{ color: theme.colors.textDim }}>
               {data?.today?.running_calls ?? 0} live calls · {data?.today?.calls ?? 0} today
@@ -145,7 +155,7 @@ export default function Dashboard() {
             <View style={styles.monthGrid}>
               <View style={styles.monthCell}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>REVENUE</Txt>
-                <Txt variant="h3" style={{ marginTop: 4 }}>{data ? money(data.monthly_report.revenue) : "—"}</Txt>
+                <Txt variant="h3" style={{ marginTop: 4 }}>{data ? money(data.monthly_report.revenue, currency) : "—"}</Txt>
               </View>
               <View style={styles.monthCell}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>DEALS</Txt>
@@ -153,7 +163,7 @@ export default function Dashboard() {
               </View>
               <View style={styles.monthCell}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>AVG DEAL</Txt>
-                <Txt variant="h3" style={{ marginTop: 4 }}>{data ? money(data.monthly_report.avg_deal) : "—"}</Txt>
+                <Txt variant="h3" style={{ marginTop: 4 }}>{data ? money(data.monthly_report.avg_deal, currency) : "—"}</Txt>
               </View>
               <View style={styles.monthCell}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>GROWTH</Txt>
@@ -271,7 +281,11 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 12 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20 },
-  headerActions: { flexDirection: "row", gap: 10 },
+  headerActions: { flexDirection: "row", gap: 8, alignItems: "center" },
+  currencyChip: {
+    height: 42, paddingHorizontal: 14, borderRadius: 12, alignItems: "center", justifyContent: "center",
+    backgroundColor: theme.colors.surfaceGlass, borderWidth: 1, borderColor: theme.colors.border,
+  },
   iconBtn: {
     width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center",
     backgroundColor: theme.colors.surfaceGlass, borderWidth: 1, borderColor: theme.colors.border,

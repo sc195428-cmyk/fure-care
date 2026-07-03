@@ -9,6 +9,7 @@ import GlassCard from "@/src/components/GlassCard";
 import Txt from "@/src/components/Txt";
 import { theme, money } from "@/src/theme";
 import { api } from "@/src/api";
+import { useCurrency } from "@/src/context/CurrencyContext";
 
 const statusMap: Record<string, { label: string; color: string }> = {
   available: { label: "AVAILABLE", color: "#34D399" },
@@ -18,6 +19,7 @@ const statusMap: Record<string, { label: string; color: string }> = {
 
 export default function Properties() {
   const insets = useSafeAreaInsets();
+  const { currency } = useCurrency();
   const [items, setItems] = useState<any[]>([]);
   const [selected, setSelected] = useState<any | null>(null);
   const [matches, setMatches] = useState<any[]>([]);
@@ -56,7 +58,7 @@ export default function Properties() {
             <View style={styles.summaryRow}>
               <View style={{ flex: 1 }}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>TOTAL VALUE</Txt>
-                <Txt variant="numeric" style={{ marginTop: 6 }}>{money(items.reduce((s, p) => s + (p.price || 0), 0))}</Txt>
+                <Txt variant="numeric" style={{ marginTop: 6 }}>{money(items.reduce((s, p) => s + (p.price || 0), 0), currency)}</Txt>
               </View>
               <View style={{ flex: 1 }}>
                 <Txt variant="caption" style={{ color: theme.colors.textMuted }}>LISTINGS</Txt>
@@ -69,10 +71,13 @@ export default function Properties() {
             const st = statusMap[p.status] || statusMap.available;
             const isSel = selected?.id === p.id;
             return (
-              <TouchableOpacity key={p.id} activeOpacity={0.9} onPress={() => setSelected(p)} testID={`property-${p.id}`}>
+              <TouchableOpacity key={p.id} activeOpacity={0.92} onPress={() => setSelected(p)} testID={`property-${p.id}`}>
                 <GlassCard style={[styles.propCard, isSel && styles.propCardSel]} padded={false}>
                   <Image source={{ uri: p.image_url }} style={styles.propImg} />
-                  <LinearGradient colors={["transparent", "rgba(5,6,11,0.4)", "rgba(5,6,11,0.95)"]} style={styles.propGrad} />
+                  <LinearGradient
+                    colors={["transparent", "rgba(5,6,11,0.05)", "rgba(5,6,11,0.55)", "rgba(5,6,11,0.98)"]}
+                    style={styles.propGrad}
+                  />
 
                   <View style={styles.propOverlay}>
                     <View style={[styles.statusPill, { backgroundColor: `${st.color}22`, borderColor: `${st.color}55` }]}>
@@ -82,17 +87,23 @@ export default function Properties() {
                     {!!p.roi_percent && (
                       <View style={styles.roiPill}>
                         <Ionicons name="trending-up" size={11} color={theme.colors.accent} />
-                        <Txt variant="caption" style={{ color: theme.colors.accent, marginLeft: 4 }}>ROI {p.roi_percent}%</Txt>
+                        <Txt variant="caption" style={{ color: theme.colors.accent, marginLeft: 4 }}>ROI · {p.roi_percent}%</Txt>
                       </View>
                     )}
                   </View>
 
                   <View style={styles.propBody}>
-                    <Txt variant="h2" style={{ fontSize: 22 }} numberOfLines={1}>{p.title}</Txt>
-                    <Txt variant="label" style={{ color: theme.colors.textDim, marginTop: 2 }} numberOfLines={1}>
-                      <Ionicons name="location-outline" size={12} color={theme.colors.textDim} /> {p.location}
-                      {!!p.developer && `  ·  ${p.developer}`}
-                    </Txt>
+                    <View style={styles.priceLine}>
+                      <Txt variant="caption" style={{ color: theme.colors.accent, letterSpacing: 1.6 }}>ASKING</Txt>
+                      <Txt variant="h1" style={styles.priceTag}>{money(p.price, currency)}</Txt>
+                    </View>
+                    <Txt variant="h2" style={{ fontSize: 22, letterSpacing: -0.4, marginTop: 8 }} numberOfLines={1}>{p.title}</Txt>
+                    <View style={styles.locRow}>
+                      <Ionicons name="location-outline" size={12} color={theme.colors.textDim} />
+                      <Txt variant="label" style={{ color: theme.colors.textDim, marginLeft: 6, flex: 1 }} numberOfLines={1}>
+                        {p.location}{!!p.developer && `  ·  ${p.developer}`}
+                      </Txt>
+                    </View>
 
                     <View style={styles.propStats}>
                       <Stat icon="bed-outline" label={`${p.bedrooms} beds`} />
@@ -100,9 +111,8 @@ export default function Properties() {
                       <Stat icon="square-outline" label={`${p.area_sqft.toLocaleString()} sqft`} />
                     </View>
 
-                    {/* Photo strip */}
                     {!!p.photos?.length && (
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 12 }}>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 14 }}>
                         {p.photos.slice(0, 5).map((ph: string, i: number) => (
                           <Image key={i} source={{ uri: ph }} style={styles.thumb} />
                         ))}
@@ -119,16 +129,10 @@ export default function Properties() {
                       </ScrollView>
                     )}
 
-                    <View style={styles.propFoot}>
-                      <View>
-                        <Txt variant="caption" style={{ color: theme.colors.textMuted }}>ASKING</Txt>
-                        <Txt variant="h2" style={{ fontSize: 22, marginTop: 2 }}>{money(p.price)}</Txt>
-                      </View>
-                      <TouchableOpacity style={styles.dispatchBtn} onPress={() => setSelected(p)}>
-                        <Ionicons name="sparkles" size={12} color={theme.colors.accent} />
-                        <Txt variant="caption" style={{ color: theme.colors.accent, marginLeft: 6 }}>MATCH LEADS</Txt>
-                      </TouchableOpacity>
-                    </View>
+                    <TouchableOpacity style={styles.dispatchBtn} onPress={() => setSelected(p)}>
+                      <Ionicons name="sparkles" size={12} color={theme.colors.accent} />
+                      <Txt variant="caption" style={{ color: theme.colors.accent, marginLeft: 6 }}>MATCH LEADS</Txt>
+                    </TouchableOpacity>
                   </View>
                 </GlassCard>
               </TouchableOpacity>
@@ -179,7 +183,7 @@ export default function Properties() {
                   <View style={{ flex: 1 }}>
                     <Txt variant="bodyStrong" numberOfLines={1}>{m.lead.name}</Txt>
                     <Txt variant="label" style={{ color: theme.colors.textDim, marginTop: 2 }} numberOfLines={1}>
-                      {money(m.lead.budget || 0)} · {m.lead.country || "—"} · {(m.lead.stage || "new").toUpperCase()}
+                      {money(m.lead.budget || 0, currency)} · {m.lead.country || "—"} · {(m.lead.stage || "new").toUpperCase()}
                     </Txt>
                   </View>
                   <View style={styles.matchScore}>
@@ -224,11 +228,14 @@ const styles = StyleSheet.create({
   },
   summary: { marginBottom: 20 },
   summaryRow: { flexDirection: "row", gap: 16 },
-  propCard: { overflow: "hidden", marginBottom: 16, minHeight: 380 },
+  propCard: { overflow: "hidden", marginBottom: 20, minHeight: 520 },
   propCardSel: { borderColor: theme.colors.accent },
-  propImg: { position: "absolute", top: 0, left: 0, right: 0, height: 220 },
-  propGrad: { position: "absolute", top: 60, left: 0, right: 0, height: 260 },
-  propOverlay: { padding: 14, flexDirection: "row", justifyContent: "space-between" },
+  propImg: { position: "absolute", top: 0, left: 0, right: 0, height: 260 },
+  propGrad: { position: "absolute", top: 80, left: 0, right: 0, height: 260 },
+  propOverlay: { padding: 16, flexDirection: "row", justifyContent: "space-between" },
+  priceLine: { alignItems: "flex-start", marginBottom: 4 },
+  priceTag: { fontSize: 28, letterSpacing: -1, marginTop: 2 },
+  locRow: { flexDirection: "row", alignItems: "center", marginTop: 8 },
   statusPill: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1,
@@ -239,8 +246,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "rgba(106,123,255,0.35)", backgroundColor: "rgba(106,123,255,0.14)",
   },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  propBody: { padding: 20, paddingTop: 100 },
-  propStats: { flexDirection: "row", gap: 14, marginTop: 12 },
+  propBody: { padding: 20, paddingTop: 220 },
+  propStats: { flexDirection: "row", gap: 14, marginTop: 14 },
   stat: { flexDirection: "row", alignItems: "center" },
   thumb: { width: 60, height: 60, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
   videoThumb: { backgroundColor: theme.colors.surfaceElevated, alignItems: "center", justifyContent: "center" },
@@ -249,7 +256,8 @@ const styles = StyleSheet.create({
     marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: theme.colors.border,
   },
   dispatchBtn: {
-    flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 10,
+    flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginTop: 16,
+    paddingHorizontal: 12, paddingVertical: 10,
     borderRadius: 12, borderWidth: 1, borderColor: "rgba(106,123,255,0.4)", backgroundColor: "rgba(106,123,255,0.12)",
   },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 24, marginBottom: 12 },

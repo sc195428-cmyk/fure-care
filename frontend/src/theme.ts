@@ -84,8 +84,20 @@ export const stageMeta: Record<string, { label: string; color: string; bg: strin
   closed: { label: "Closed", color: "#34D399", bg: "rgba(52, 211, 153, 0.16)" },
 };
 
-export const money = (n: number) => {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toFixed(0)}`;
+export const CURRENCIES = {
+  USD: { code: "USD", symbol: "$", label: "US Dollar", rate: 1 },
+  AED: { code: "AED", symbol: "د.إ", label: "UAE Dirham", rate: 3.67 },
+  INR: { code: "INR", symbol: "₹", label: "Indian Rupee", rate: 87 },
+} as const;
+
+export type CurrencyCode = keyof typeof CURRENCIES;
+
+/** Format an amount stored internally as USD into the given currency. */
+export const money = (usd: number, currency: CurrencyCode = "USD") => {
+  const c = CURRENCIES[currency] || CURRENCIES.USD;
+  const v = (usd || 0) * c.rate;
+  if (v >= 10_000_000) return `${c.symbol}${(v / 10_000_000).toFixed(2)}Cr`; // crore (works well for INR too)
+  if (v >= 1_000_000) return `${c.symbol}${(v / 1_000_000).toFixed(2)}M`;
+  if (v >= 1_000) return `${c.symbol}${(v / 1_000).toFixed(1)}K`;
+  return `${c.symbol}${v.toFixed(0)}`;
 };

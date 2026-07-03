@@ -161,6 +161,7 @@ class PropertyCreate(BaseModel):
 class ChatIn(BaseModel):
     message: str
     ai_employee_id: str
+    lead_id: Optional[str] = None
     provider: Literal["openai", "anthropic", "gemini"] = "anthropic"
     model: str = "claude-sonnet-4-6"
 
@@ -568,6 +569,109 @@ async def dashboard_analytics(user=Depends(current_user)):
             "closed": closed,
         },
     }
+
+
+# ---------- routes: Workspace admin (reset / onboarding) ----------
+class OnboardingIn(BaseModel):
+    company_name: str
+    market: Literal["dubai", "india", "international"]
+    tagline: Optional[str] = None
+    languages: Optional[List[str]] = None
+    currency: Optional[Literal["USD", "AED", "INR"]] = None
+    personality_style: Optional[Literal["luxury_calm", "warm_advisory", "confident_direct"]] = "luxury_calm"
+
+
+MARKET_DEFAULTS = {
+    "dubai": {
+        "currency": "AED",
+        "languages": ["English", "Arabic", "Hindi", "Russian"],
+        "timezone": "Asia/Dubai",
+        "greeting": "As-salamu alaykum, this is Maya from {{company}}. May I have a moment?",
+        "signature_phrase": "It would be an honour to guide you through this residence.",
+        "closing": "With warm regards from Dubai.",
+    },
+    "india": {
+        "currency": "INR",
+        "languages": ["English", "Hindi", "Tamil", "Marathi", "Gujarati"],
+        "timezone": "Asia/Kolkata",
+        "greeting": "Namaste, this is Maya from {{company}}. May I have a moment of your time?",
+        "signature_phrase": "It is my pleasure to help you find the perfect home.",
+        "closing": "Sincerely yours from India.",
+    },
+    "international": {
+        "currency": "USD",
+        "languages": ["English", "Spanish", "French", "German", "Mandarin"],
+        "timezone": "America/Los_Angeles",
+        "greeting": "Good afternoon, this is Maya from {{company}}. Do you have a moment?",
+        "signature_phrase": "It would be my pleasure to share the details.",
+        "closing": "Warm regards from our team.",
+    },
+}
+
+
+@api.post("/admin/reset")
+async def reset_workspace(user=Depends(current_user)):
+    """Wipe workspace data for this user: leads, properties, calls, meetings, followups, ai_messages, lead_events, automation_logs."""
+    uid = user["id"]
+    ops = [
+        db.leads.delete_many({"owner_id": uid}),
+        db.properties.delete_many({}),  # global demo properties
+        db.calls.delete_many({"owner_id": uid}),
+        db.meetings.delete_many({"owner_id": uid}),
+        db.followups.delete_many({"owner_id": uid}),
+        db.ai_messages.delete_many({"owner_id": uid}),
+        db.lead_events.delete_many({"owner_id": uid}),
+        db.automation_logs.delete_many({"owner_id": uid}),
+    ]
+    results = []
+    for op in ops:
+        r = await op
+        results.append(r.deleted_count)
+    return {
+        "ok": True,
+        "deleted": {
+            "leads": results[0], "properties": results[1], "calls": results[2],
+            "meetings": results[3], "followups": results[4], "ai_messages": results[5],
+            "lead_events": results[6], "automation_logs": results[7],
+        },
+    }
+
+
+@api.get("/onboarding/markets")
+async def market_presets(user=Depends(current_user)):
+    return {"markets": [{"key": k, **v} for k, v in MARKET_DEFAULTS.items()]}
+
+
+@api.post("/onboarding/complete")
+async def complete_onboarding(body: OnboardingIn, user=Depends(current_user)):
+    """Store agency profile + market + languages + currency in settings, mark onboarding complete."""
+    defaults = MARKET_DEFAULTS[body.market]
+    current = await db.settings.find_one({"owner_id": user["id"]}, {"_id": 0}) or {}
+    settings_update = {
+        "onboarding_complete": True,
+        "market": body.market,
+        "personality_style": body.personality_style,
+        "currency": body.currency or defaults["currency"],
+        "company": {
+            **(current.get("company") or DEFAULT_SETTINGS["company"]),
+            "name": body.company_name,
+            "tagline": body.tagline or DEFAULT_SETTINGS["company"]["tagline"],
+            "timezone": defaults["timezone"],
+        },
+        "languages": {
+            "primary": (body.languages or defaults["languages"])[0],
+            "enabled": body.languages or defaults["languages"],
+        },
+        "market_defaults": defaults,
+        "updated_at": now_iso(),
+    }
+    await db.settings.update_one(
+        {"owner_id": user["id"]},
+        {"$set": {"owner_id": user["id"], **settings_update}},
+        upsert=True,
+    )
+    doc = await db.settings.find_one({"owner_id": user["id"]}, {"_id": 0})
+    return doc
 
 
 # ---------- routes: Workspace Settings ----------
@@ -1065,6 +1169,24 @@ async def ai_chat(body: ChatIn, user=Depends(current_user)):
         "model": body.model,
         "created_at": now_iso(),
     })
+
+    # If a lead is currently being discussed, bump their score (recency + engagement)
+    if body.lead_id:
+        prev = await db.leads.find_one({"id": body.lead_id, "owner_id": user["id"]}, {"_id": 0})
+        if prev:
+            new_score = min(99, (prev.get("score") or 40) + 3)
+            await db.leads.update_one(
+                {"id": body.lead_id, "owner_id": user["id"]},
+                {"$set": {"score": new_score, "last_ai_interaction_at": now_iso(), "updated_at": now_iso()}},
+            )
+            await db.lead_events.insert_one({
+                "id": str(uuid.uuid4()),
+                "owner_id": user["id"],
+                "lead_id": body.lead_id,
+                "type": "ai_interaction",
+                "created_at": now_iso(),
+                "detail": f"{emp['name']} · engagement +3",
+            })
 
     return {"reply": text, "provider": body.provider, "model": body.model, "employee": emp["name"]}
 

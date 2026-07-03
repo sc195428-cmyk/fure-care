@@ -289,6 +289,43 @@ export default function Settings() {
             ))}
           </GlassCard>
 
+          {/* Reset workspace */}
+          <SectionTitle icon="refresh-outline" title="Data & Reset" />
+          <GlassCard>
+            <TouchableOpacity
+              testID="reset-workspace"
+              onPress={async () => {
+                try { await api.resetWorkspace(); } catch {}
+                setData(await api.settings().catch(() => data));
+              }}
+              style={styles.dangerBtn}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt variant="bodyStrong" style={{ color: theme.colors.danger }}>Reset workspace data</Txt>
+                <Txt variant="label" style={{ color: theme.colors.textDim, marginTop: 2 }}>
+                  Deletes all leads, properties, calls, meetings, follow-ups & AI chat history. Templates & settings are preserved.
+                </Txt>
+              </View>
+            </TouchableOpacity>
+            <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+            <TouchableOpacity
+              testID="rerun-onboarding"
+              onPress={() => router.push("/onboarding-wizard")}
+              style={styles.dangerBtn}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="sparkles-outline" size={16} color={theme.colors.accent} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt variant="bodyStrong" style={{ color: theme.colors.accent }}>Re-run onboarding wizard</Txt>
+                <Txt variant="label" style={{ color: theme.colors.textDim, marginTop: 2 }}>
+                  Change market · language · agency profile · Maya&apos;s personality style.
+                </Txt>
+              </View>
+            </TouchableOpacity>
+          </GlassCard>
+
           {/* Sign out */}
           <TouchableOpacity testID="settings-signout-button" onPress={handleSignOut} style={{ marginTop: 24 }}>
             <GlassCard style={styles.signOut}>
@@ -440,6 +477,9 @@ const styles = StyleSheet.create({
   signOut: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     paddingVertical: 14,
+  },
+  dangerBtn: {
+    flexDirection: "row", alignItems: "flex-start", paddingVertical: 14,
   },
   footer: { textAlign: "center", marginTop: 24, color: theme.colors.textFaint, letterSpacing: 1.4 },
 });

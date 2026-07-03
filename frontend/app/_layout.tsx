@@ -8,6 +8,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { AuthProvider } from "@/src/context/AuthContext";
+import { CurrencyProvider } from "@/src/context/CurrencyContext";
 
 LogBox.ignoreAllLogs(true);
 SplashScreen.preventAutoHideAsync();
@@ -28,16 +29,18 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <KeyboardProvider>
           <AuthProvider>
-            <StatusBar barStyle="light-content" backgroundColor="#05060B" />
-            <View style={styles.root}>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: "#05060B" },
-                  animation: "fade",
-                }}
-              />
-            </View>
+            <CurrencyProvider>
+              <StatusBar barStyle="light-content" backgroundColor="#05060B" />
+              <View style={styles.root}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: "#05060B" },
+                    animation: "fade",
+                  }}
+                />
+              </View>
+            </CurrencyProvider>
           </AuthProvider>
         </KeyboardProvider>
       </SafeAreaProvider>

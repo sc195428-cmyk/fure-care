@@ -82,4 +82,7 @@ export const api = {
   automationLogs: (channel?: string) => request(`/automation/logs${channel ? `?channel=${channel}` : ""}`),
   settings: () => request("/settings"),
   updateSettings: (body: any) => request("/settings", { method: "PUT", body: JSON.stringify(body) }),
+  resetWorkspace: () => request("/admin/reset", { method: "POST" }),
+  marketPresets: () => request("/onboarding/markets"),
+  completeOnboarding: (body: any) => request("/onboarding/complete", { method: "POST", body: JSON.stringify(body) }),
 };

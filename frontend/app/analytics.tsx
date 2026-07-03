@@ -9,6 +9,7 @@ import GlassCard from "@/src/components/GlassCard";
 import Txt from "@/src/components/Txt";
 import { theme, money, stageMeta } from "@/src/theme";
 import { api } from "@/src/api";
+import { useCurrency } from "@/src/context/CurrencyContext";
 
 const STAGE_COLOR: Record<string, string> = {
   new: "#22D3EE",
@@ -21,6 +22,7 @@ const STAGE_COLOR: Record<string, string> = {
 export default function Analytics() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { currency } = useCurrency();
   const [data, setData] = useState<any | null>(null);
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function Analytics() {
             <KPI label="ANSWER RATE" value={`${data?.answer_rate ?? 0}%`} icon="call" tint={theme.colors.cyan} testID="analytics-answer-rate" />
           </View>
           <View style={styles.kpiRow}>
-            <KPI label="PIPELINE" value={money(data?.revenue_pipeline?.total || 0)} icon="cash" tint={theme.colors.accent} testID="analytics-pipeline" />
+            <KPI label="PIPELINE" value={money(data?.revenue_pipeline?.total || 0, currency)} icon="cash" tint={theme.colors.accent} testID="analytics-pipeline" />
             <KPI label="CLOSED" value={data?.totals?.closed ?? 0} icon="checkmark-done" tint={theme.colors.emerald} testID="analytics-closed" />
           </View>
 
@@ -81,7 +83,7 @@ export default function Analytics() {
                   <View style={styles.pipeTrack}>
                     <View style={[styles.pipeFill, { width: `${percentOf(value as number, Object.values(data?.revenue_pipeline?.by_stage || {}) as number[])}%`, backgroundColor: meta.color }]} />
                   </View>
-                  <Txt variant="bodyStrong" style={{ minWidth: 76, textAlign: "right" }}>{money(value as number)}</Txt>
+                  <Txt variant="bodyStrong" style={{ minWidth: 76, textAlign: "right" }}>{money(value as number, currency)}</Txt>
                 </View>
               );
             })}

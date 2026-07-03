@@ -9,6 +9,7 @@ import GlassCard from "@/src/components/GlassCard";
 import Txt from "@/src/components/Txt";
 import { theme, stageMeta, money } from "@/src/theme";
 import { api } from "@/src/api";
+import { useCurrency } from "@/src/context/CurrencyContext";
 
 const STAGES = ["new", "qualified", "contacted", "site_visit", "closed"] as const;
 const SOURCES = ["manual", "csv_upload", "excel", "crm_import", "webform", "referral"];
@@ -16,6 +17,7 @@ const SOURCES = ["manual", "csv_upload", "excel", "crm_import", "webform", "refe
 export default function CRM() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { currency } = useCurrency();
   const [leads, setLeads] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [activeStage, setActiveStage] = useState<string>("all");
@@ -155,7 +157,7 @@ export default function CRM() {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Txt variant="h3" numberOfLines={1}>{lead.name}</Txt>
                       <Txt variant="label" style={{ color: theme.colors.textDim, marginTop: 2 }} numberOfLines={1}>
-                        {lead.property_interest || lead.property_type || "—"} · {money(lead.budget || 0)}
+                        {lead.property_interest || lead.property_type || "—"} · {money(lead.budget || 0, currency)}
                       </Txt>
                     </View>
                     <View style={styles.scorePill}>
